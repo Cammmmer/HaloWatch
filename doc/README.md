@@ -21,6 +21,7 @@
 | `模块/天气/` | 四城市分页天气屏（与表盘共享演示数据） | `HaloWatch/weather.h` |
 | `模块/播放器与音频/` | ES8311/I2S 出声、ffat 分区音乐、播放器屏、打包工具 | `libraries/Halo/src/halo_audio.cpp`、`HaloWatch/player.h`、`music.h` |
 | `模块/设置/` | Settings 屏、亮度滑条、锁屏、电池屏与历史 | `HaloWatch/settings.h`、`display.h`、`battery.h` |
+| `模块/Wi-Fi/` | SoftAP 手机配网、NTP 对时、对时后自动断 | `HaloWatch/net.h` |
 | `模块/应用外壳/` | `.ino` 装配：画廊、Pages、tick 顺序、命令接线 | `HaloWatch/HaloWatch.ino` |
 | `模块/资产工具链/` | 字体/图标/图片 → halo_assets.* 的 PC 构建工具 | `tools/halo_assets.py`、`HaloWatch/assets/` |
 

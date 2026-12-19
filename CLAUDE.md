@@ -37,5 +37,6 @@ HaloWatch：ESP32-S3 圆屏手表固件（Waveshare ESP32-S3-Touch-AMOLED-1.75C�
 | `doc/模块/天气/` | 四城市分页天气屏（含演示数据） |
 | `doc/模块/播放器与音频/` | ES8311/I2S、ffat 音乐分区、播放器屏、打包工具 |
 | `doc/模块/设置/` | 设置屏、亮度滑条、锁屏、电池屏与 NVS 持久化 |
+| `doc/模块/Wi-Fi/` | SoftAP 配网门户、NTP 对时、自动断电（net.h） |
 | `doc/模块/应用外壳/` | `.ino` 装配：画廊、Pages、tick 顺序、命令 |
 | `doc/模块/资产工具链/` | 字体/图标/图片构建工具与生成物 |
