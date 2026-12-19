@@ -258,7 +258,7 @@ void wifi_tick(float) {
   } else if (ev == -1) {
     if (wf_state == WF_CONNECTING)
       wf_connect_fail();  // wrong password or unreachable
-    else if (wf_state == WF_ON) {  // dropped mid-ON: stop, manual retry
+    else if (wf_state == WF_ON && !wf_sync_at_ms) {  // dropped mid-ON: stop, manual retry
       wifi_off(), wf_state = WF_FAIL, wf_fail_why = WF_FAIL_PASS;
       LOG("wifi: dropped\n");
     }
@@ -305,24 +305,121 @@ void wifi_loop() {
   }
 }
 
-static HaloItem wf_title, wf_status;
-static float wf_mid_head, wf_mid_status;
+// ---------- The screen ----------
+// The layout follows the round screen's chords: three buttons, narrower the lower they sit (cards shrink at
+// the edge, same idea as the gallery). Buttons only in WF_OFF/WF_FAIL; while connecting or provisioning the
+// status is the whole screen.
+static HaloItem wf_title, wf_line1, wf_line2, wf_bg[3], wf_lbl[3];
+static float wf_mid_title, wf_mid_lbl[3], wf_mid_add;
+static char wf_txt1[40], wf_txt2[40];
+static float wf_mid1, wf_mid2;
+static Press wf_press[3];
+static int wf_armed = -1;
 
-static void wifi_screen_enter() {}
-static void wifi_screen_update(float) {}
+enum : uint8_t { WF_B_MAIN = 0, WF_B_SECOND = 1, WF_B_FORGET = 2 };
+static const char *const WF_LBL[3] = {"Connect now", "Replace network", "Forget"};
+
+// Buttons' geometry: with credentials — three rows, each a bit lower and narrower (the round screen's chords);
+// without — the one "Add network" row, big, in the middle. Gaps of 14 px, no overlaps.
+static void wf_btn_geo(int i, float &y, float &h, float &w) {
+  if (!wf_have) {
+    y = 288, h = 84, w = 380;  // the only row: centered, roomy
+    return;
+  }
+  static const float G[3][3] = {{214, 74, 380}, {302, 74, 330}, {390, 52, 170}};
+  y = G[i][0], h = G[i][1], w = G[i][2];
+}
+
+static void wf_set_line(char *buf, float &mid, const char *s, const HaloFont &f) {
+  if (!strcmp(buf, s)) return;  // the mid is cached with the text: recompute only on a real change
+  strncpy(buf, s, 39), buf[39] = 0;
+  mid = halo_text_mid(f, buf);
+}
+
+static void wifi_screen_enter() {
+  wf_armed = -1;
+}
+
+static void wifi_screen_update(float dt) {
+  const HaloFinger &f = halo_finger;
+  // the status lines (only when the text really changed: the mids are cached with them)
+  wf_set_line(wf_txt1, wf_mid1,
+              wf_state == WF_PROV ? wf_ap_name
+              : wf_state == WF_CONNECTING ? "Connecting…"
+              : wf_state == WF_ON ? wf_ssid
+              : wf_state == WF_FAIL ? (wf_fail_why == WF_FAIL_NOTIME ? "No time from this network" : "Wrong password?")
+                                    : (wf_have ? wf_ssid : "No networks yet"),
+              t24);
+  wf_set_line(wf_txt2, wf_mid2,
+              wf_state == WF_PROV ? "Join it and open any site"
+              : wf_state == WF_CONNECTING ? ""
+              : wf_state == WF_ON ? (wf_time_synced ? "time synced" : WiFi.localIP().toString().c_str())
+                                  : (wf_time_synced ? "time synced" : ""),
+              t20);
+  const bool btns = wf_state == WF_OFF || wf_state == WF_FAIL;
+  const int nrows = btns ? (wf_have ? 3 : 1) : 0;
+  if (f.pressed && btns) {
+    wf_armed = -1;
+    for (int i = 0; i < nrows; i++) {
+      float y, h, w;
+      wf_btn_geo(i, y, h, w);
+      if (fabsf(f.x0 - CX) < w / 2 && fabsf(f.y0 - (y + h / 2)) < h / 2) wf_armed = i;
+    }
+  }
+  if (f.dragging || !btns) wf_armed = -1;
+  for (int i = 0; i < nrows; i++) press_update(wf_press[i], wf_armed == i && f.down, dt);
+  if (f.tap && wf_armed >= 0) {
+    if (wf_armed == WF_B_MAIN) wf_have ? wifi_connect() : wifi_prov_begin();
+    else if (wf_armed == WF_B_SECOND) wifi_prov_begin();
+    else wifi_forget();
+    wf_armed = -1;
+  }
+  if (!f.down) wf_armed = -1;
+}
 
 static void wifi_screen_layout(const HaloView &v) {
-  text_mid(wf_title, t_title, "Wi-Fi", wf_mid_head, CX, 96, 1, TEXT, 1, &halo_black);
+  static bool mids;  // the fonts' mids, once (this section sits below wifi_begin: lazy, on the first frame)
+  if (!mids) {
+    mids = true;
+    wf_mid_title = halo_text_mid(t_title, "Wi-Fi");
+    for (int i = 0; i < 3; i++) wf_mid_lbl[i] = halo_text_mid(i == WF_B_FORGET ? t20 : t24, WF_LBL[i]);
+    wf_mid_add = halo_text_mid(t24, "Add network");
+  }
+  text_mid(wf_title, t_title, "Wi-Fi", wf_mid_title, CX, 88, 1, TEXT, 1, &halo_black);
   wf_title.on_black = true;
   halo_view_commit(wf_title, v);
-  text_mid(wf_status, t20, "No networks yet", wf_mid_status, CX, CX, 1, DIM, 1, &halo_black);
-  wf_status.on_black = true;
-  halo_view_commit(wf_status, v);
+  const bool busy = wf_state == WF_CONNECTING || wf_state == WF_ON || wf_state == WF_PROV;
+  const float y1 = busy ? 233 : wf_have ? 148 : 170, y2 = busy ? 278 : 180;
+  text_mid(wf_line1, t24, wf_txt1, wf_mid1, CX, y1, 1, TEXT, 1, &halo_black);
+  wf_line1.on_black = true;
+  text_mid(wf_line2, t20, wf_txt2, wf_mid2, CX, y2, 1, DIM, 1, &halo_black);
+  wf_line2.on_black = true;
+  halo_view_commit(wf_line1, v), halo_view_commit(wf_line2, v);
+  const bool btns = wf_state == WF_OFF || wf_state == WF_FAIL;
+  const int nrows = btns ? (wf_have ? 3 : 1) : 0;
+  for (int i = 0; i < 3; i++) {
+    float y, h, w;
+    wf_btn_geo(i, y, h, w);
+    const bool vis = i < nrows;
+    const float p = halo_clamp01(wf_press[i].s.x);
+    HaloItem &bg = wf_bg[i], &lb = wf_lbl[i];
+    bg.kind = HI_RRECT, bg.x = CX, bg.y = y + h / 2, bg.w = w, bg.h = h;
+    bg.r = h / 2 + (h / 3 - h / 2) * p;  // pressed: the pill "squeezes" like the cards
+    bg.color = CARD_HI, bg.on_black = true, bg.scale = 1, bg.alpha = vis ? 1 : 0;
+    halo_view_commit(bg, v);
+    const bool add = i == WF_B_MAIN && !wf_have;
+    text_mid(lb, i == WF_B_FORGET ? t20 : t24, add ? "Add network" : WF_LBL[i],
+             add ? wf_mid_add : wf_mid_lbl[i], CX, y + h / 2, 1, i == WF_B_FORGET ? DIM : TEXT, 1,
+             vis ? &bg : &halo_black);
+    lb.alpha = vis ? 1 : 0;
+    halo_view_commit(lb, v);
+  }
 }
 
 static void wifi_screen_draw() {
   halo_item_draw(wf_title);
-  halo_item_draw(wf_status);
+  halo_item_draw(wf_line1), halo_item_draw(wf_line2);
+  for (int i = 0; i < 3; i++) halo_item_draw(wf_bg[i]), halo_item_draw(wf_lbl[i]);
 }
 
 static const HaloScreen WIFI_SCREEN = {wifi_screen_enter, wifi_screen_update, wifi_screen_layout,
