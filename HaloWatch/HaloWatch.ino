@@ -45,7 +45,7 @@ static void random_clock() {
 #define TEXT 0xFFF8EE     // тёплый белый
 #define DIM 0x9E9E9E      // второстепенное
 #define CARD_HI 0x2E3034  // кнопка (surfaceContainerHigh)
-#define HW_VERSION "1.1"  // версия прошивки; при выпуске — менять вместе с таблицей Versions в README
+#define HW_VERSION "1.1"  // версия прошивки; при выпуске — менять вместе с таблицами Versions в README.md и README.ru.md
 
 static HaloSpringK K_M3_DEFAULT, K_PRESS, K_RELEASE, K_SC_VIS, K_PAGER;
 struct Press {  // нажатие кнопки (ниже — press_update)
@@ -266,7 +266,7 @@ static void menu_build() {
 // ---------- Заглушки: название по центру ----------
 static HaloItem st_title;
 static HaloItem st_ver;  // версия прошивки под заголовком — только на «More»
-static float st_mid;
+static float st_mid, st_ver_mid;
 
 static const char *st_text;                              // название: карточки или кнопки у края
 static const char *const st_ver_text = "HaloWatch " HW_VERSION;
@@ -274,15 +274,14 @@ static const char *const st_ver_text = "HaloWatch " HW_VERSION;
 static void stub_enter() {
   st_text = cur < N_ENTRIES ? ENTRIES[cur].title : "More";
   st_mid = halo_text_mid(t_title, st_text);
+  st_ver_mid = halo_text_mid(t20, st_ver_text);
 }
 static void stub_layout(const HaloView &v) {
   text_mid(st_title, t_title, st_text, st_mid, CX, CX, 1, TEXT, 1, &halo_black);
   st_title.on_black = true;
   halo_view_commit(st_title, v);
-  if (cur == EB_ID) {
-    text_mid(st_ver, t20, st_ver_text, halo_text_mid(t20, st_ver_text), CX, CX + 64, 1, DIM, 1, &halo_black);
-    st_ver.on_black = true;
-  } else st_ver.alpha = 0;
+  text_mid(st_ver, t20, st_ver_text, st_ver_mid, CX, CX + 64, 1, DIM, cur == EB_ID ? 1 : 0, &halo_black);
+  st_ver.on_black = true;
   halo_view_commit(st_ver, v);
 }
 static void stub_draw() {
