@@ -12,7 +12,8 @@ HaloWatch：ESP32-S3 圆屏手表固件（Waveshare ESP32-S3-Touch-AMOLED-1.75C�
   flash/NVS 写只从 loop 任务发起——违反即掉帧或总线损坏。详见 `doc/全局约束.md`（编码前必读）
 - **总线独占**：SPI2 归显示驱动；一切 I2C 经触摸驱动（`halo_i2c`），不引入 LVGL/Arduino_GFX 等第三方显示栈
 - **构建参数不可随意改**：FQBN（32M flash、opi PSRAM、app5M_fat24M_32MB 分区、hwcdc/cdc）、
-  ESP32 core 3.3.11、`--libraries libraries`；音乐分区 0x910000 与 `tools/halo_music.py` 联动
+  ESP32 core 3.3.11、`--libraries libraries`；音乐分区 0x910000 与 `tools/halo_music.py` 联动；
+  编译/烧录/串口监视命令见 `doc/全局约束.md` 第 5 节
 - **Windows 大小写不敏感**：`doc/`（文档）与 `media/`（图片）不得再创建仅大小写不同的路径
 
 ## 文档目录（doc/）
