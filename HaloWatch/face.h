@@ -174,14 +174,13 @@ static void face_open_weather() {
   halo_nav_face_open(WEATHER, fc_fx, CX, PILL_Y, pill_width(), PILL_H);
 }
 
-// Only while the face is on screen and still: the pill opens the Weather screen, anything else — the demo
+// Only while the face is on screen and still: the pill opens the Weather screen. A tap elsewhere does nothing
+// (it used to run the demo — jumping the clock around — back when the time was random; the serial "demo"
+// command still shows it).
 static void face_update(float) {
   const HaloFinger &f = halo_finger;
   if (!f.tap || f.owner) return;
-  if (fabsf(f.x - CX) < pill_width() / 2 + 10 && fabsf(f.y - PILL_Y) < PILL_H / 2 + 10)
-    face_open_weather();
-  else
-    face_demo();
+  if (fabsf(f.x - CX) < pill_width() / 2 + 10 && fabsf(f.y - PILL_Y) < PILL_H / 2 + 10) face_open_weather();
 }
 
 static void face_layout(const HaloView &v) {
