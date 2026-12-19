@@ -402,7 +402,7 @@ static void pages_draw() {
 #include "music.h"    // музыка: треки в разделе флеша, декодер IMA ADPCM, звук через Halo
 #include "player.h"   // экран Music: плеер WearKit на Halo
 #include "power.h"    // Always On и сон: 15 с без касаний и движения — тусклые часы, плата спит до следующей минуты
-#include "wifi.h"     // Wi-Fi: SoftAP-провиженинг, NTP-время; экран настроек Wi-Fi (settings.h ниже ссылается на него)
+#include "net.h"      // Wi-Fi: SoftAP-провиженинг, NTP-время; экран настроек Wi-Fi (settings.h ниже ссылается на него)
 #include "settings.h" // настройки: разделы (Display) и хранение во флеше
 
 // ---------- Кадр ----------
