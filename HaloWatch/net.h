@@ -35,6 +35,25 @@ static bool wf_time_synced = false;      // the clock is real since then
 static uint32_t wf_sync_at_ms = 0;       // set when the sync is seen: the auto-off waits ~1 s (the portal answer)
 static portMUX_TYPE wf_mux = portMUX_INITIALIZER_UNLOCKED;
 
+// Pending work for wifi_loop (the loop task). The frame task (tick, screen buttons) and the SNTP callback
+// only set these bits and the state; every flash write and every WiFi.* call happens in the loop task —
+// the project's first hard rule is that the frame task never blocks (an NVS write stalls both cores' cache).
+enum : uint8_t {
+  WFA_CONNECT = 1,     // wifi_connect()
+  WFA_PROV = 2,        // wifi_prov_begin()
+  WFA_FORGET = 4,      // wifi_forget() (an NVS erase)
+  WFA_OFF_FAIL = 8,    // wifi_off(), then WF_FAIL (why is already set)
+  WFA_OFF_NOTIME = 16, // wifi_off(), then WF_FAIL/NOTIME — the portal goes too: this network gives no time
+  WFA_STA_STOP = 32,   // the portal is alive: stop the station only, keep the hotspot for one-tap retry
+  WFA_SNTP = 64        // configTzTime
+};
+static volatile uint8_t wf_act = 0;
+static void wf_act_queue(uint8_t bits) {
+  portENTER_CRITICAL(&wf_mux);
+  wf_act |= bits;
+  portEXIT_CRITICAL(&wf_mux);
+}
+
 // ---------- Provisioning (SoftAP + captive portal) ----------
 static WebServer *wf_srv = nullptr;   // alive only in WF_PROV (and while connecting from the portal)
 static DNSServer *wf_dns = nullptr;
@@ -139,7 +158,7 @@ static void wifi_prov_begin() {
     else if (wf_state == WF_ON && !wf_time_synced) s = "Connected — waiting for time…";
     else if (wf_state == WF_FAIL) s = "Wrong password? <a href='/'>Try again</a>";
     wf_srv->send(200, "text/html", String(FPSTR(WF_HEAD)) + s + "<meta http-equiv=refresh content='2'></body>");
-    wf_prov_ms = millis();
+    // no wf_prov_ms here: the auto-refreshing page must not keep the portal alive
   });
   wf_srv->on("/save", HTTP_POST, []() {
     String ssid = wf_srv->arg("manual");
@@ -236,17 +255,11 @@ void wifi_begin() {
   if (wf_have) wifi_connect();  // saved network: connect quietly at boot
 }
 
-static void wf_connect_fail() {
-  if (wf_srv) {  // the portal is up: it stays, a retry on the phone is one tap; the 5 min timeout cleans up
-    WiFi.disconnect(false, false);  // stop the station only, keep the hotspot
-    wf_state = WF_FAIL, wf_fail_why = WF_FAIL_PASS;
-  } else {
-    wifi_off(), wf_state = WF_FAIL, wf_fail_why = WF_FAIL_PASS;
-  }
-  LOG("wifi: failed (%s)\n", "wrong password?");
-}
-
 void wifi_tick(float) {
+  if (wf_sync_flag) {  // before the events: a sync and a disconnect in one batch must not print a fake "dropped"
+    wf_sync_flag = false;
+    if (!wf_time_synced) wf_time_synced = true, wf_sync_at_ms = millis(), LOG("wifi: time synced\n");
+  }
   int8_t ev;
   portENTER_CRITICAL(&wf_mux);
   ev = wf_ev, wf_ev = 0;
@@ -254,29 +267,48 @@ void wifi_tick(float) {
   if (ev == 1 && wf_state == WF_CONNECTING) {
     wf_state = WF_ON, wf_on_ms = millis();
     LOG("wifi: on, ip %s\n", WiFi.localIP().toString().c_str());
-    if (!wf_time_synced) configTzTime(wf_tz, "pool.ntp.org");  // the clock becomes real
+    if (wf_time_synced)
+      wf_sync_at_ms = millis();  // the clock is already real: nothing to wait for, off in a second
+    else
+      wf_act_queue(WFA_SNTP);  // the clock becomes real
   } else if (ev == -1) {
-    if (wf_state == WF_CONNECTING)
-      wf_connect_fail();  // wrong password or unreachable
-    else if (wf_state == WF_ON && !wf_sync_at_ms) {  // dropped mid-ON: stop, manual retry
-      wifi_off(), wf_state = WF_FAIL, wf_fail_why = WF_FAIL_PASS;
+    if (wf_state == WF_CONNECTING) {  // wrong password or unreachable
+      wf_fail_why = WF_FAIL_PASS, wf_state = WF_FAIL;
+      wf_act_queue(wf_srv ? WFA_STA_STOP : WFA_OFF_FAIL);
+      LOG("wifi: failed (%s)\n", "wrong password?");
+    } else if (wf_state == WF_ON && !wf_sync_at_ms) {  // dropped mid-ON: stop, manual retry
+      wf_fail_why = WF_FAIL_PASS, wf_state = WF_FAIL;
+      wf_act_queue(wf_srv ? WFA_STA_STOP : WFA_OFF_FAIL);
       LOG("wifi: dropped\n");
     }
   } else if (wf_state == WF_CONNECTING && millis() - wf_started_ms > 15000) {
-    wf_connect_fail();
+    wf_fail_why = WF_FAIL_PASS, wf_state = WF_FAIL;
+    wf_act_queue(wf_srv ? WFA_STA_STOP : WFA_OFF_FAIL);
+    LOG("wifi: connect timeout (wrong password?)\n");
   }
   if (wf_state == WF_PROV) pw_stay_lit();  // the user reads the hotspot name off the screen
-  if (wf_sync_flag) {  // seen here; the flash write and the disconnect happen in wifi_loop (loop task only)
-    wf_sync_flag = false;
-    if (!wf_time_synced) wf_time_synced = true, wf_sync_at_ms = millis(), LOG("wifi: time synced\n");
-  } else if (wf_state == WF_ON && !wf_time_synced && millis() - wf_on_ms > 60000) {
+  if (!wf_sync_flag && wf_state == WF_ON && !wf_time_synced && millis() - wf_on_ms > 60000) {
     // the network is up but gives no time (UDP 123 blocked, no internet): off, not mA all night
-    wifi_off(), wf_state = WF_FAIL, wf_fail_why = WF_FAIL_NOTIME;
+    wf_fail_why = WF_FAIL_NOTIME, wf_state = WF_FAIL;
+    wf_act_queue(WFA_OFF_NOTIME);
     LOG("wifi: no time from this network, off\n");
   }
 }
 
 void wifi_loop() {
+  uint8_t a;  // the pending actions, from the frame task: everything blocking happens here, in the loop task
+  portENTER_CRITICAL(&wf_mux);
+  a = wf_act, wf_act = 0;
+  portEXIT_CRITICAL(&wf_mux);
+  if (a & WFA_CONNECT) wifi_connect();
+  if (a & WFA_PROV) wifi_prov_begin();
+  if (a & WFA_FORGET) wifi_forget();
+  if (a & WFA_SNTP) configTzTime(wf_tz, "pool.ntp.org");
+  if (a & WFA_STA_STOP) WiFi.disconnect(false, false);
+  if (a & (WFA_OFF_FAIL | WFA_OFF_NOTIME)) {
+    const uint8_t why = a & WFA_OFF_NOTIME ? WF_FAIL_NOTIME : WF_FAIL_PASS;
+    wifi_off(), wf_state = WF_FAIL, wf_fail_why = why;  // wifi_off logs and sets WF_OFF: the failure is the news
+  }
   if (wf_state == WF_PROV) {  // the asynchronous scan has landed: the <option> list for the page
     const int16_t n = WiFi.scanComplete();
     if (n > 0) {
@@ -292,7 +324,10 @@ void wifi_loop() {
   }
   if (wf_dns) wf_dns->processNextRequest();  // the captive redirect
   if (wf_srv) wf_srv->handleClient();
-  if (wf_state == WF_PROV && millis() - wf_prov_ms > 300000) {
+  // The 5 min give-up follows the portal, not the state: a wrong password leaves WF_FAIL with the hotspot
+  // up — that must time out too, or the modem and stay_awake sit at mA all night. Only a human touching the
+  // form ("/" and "/save") counts as activity; the auto-refreshing /status page does not.
+  if (wf_srv && millis() - wf_prov_ms > 300000) {
     LOG("wifi: setup gave up (5 min)\n");
     wifi_off();  // the portal too: AP off, stay_awake released
   }
@@ -368,10 +403,10 @@ static void wifi_screen_update(float dt) {
   }
   if (f.dragging || !btns) wf_armed = -1;
   for (int i = 0; i < nrows; i++) press_update(wf_press[i], wf_armed == i && f.down, dt);
-  if (f.tap && wf_armed >= 0) {
-    if (wf_armed == WF_B_MAIN) wf_have ? wifi_connect() : wifi_prov_begin();
-    else if (wf_armed == WF_B_SECOND) wifi_prov_begin();
-    else wifi_forget();
+  if (f.tap && wf_armed >= 0) {  // queue only: the WiFi calls and the NVS erase happen in wifi_loop
+    if (wf_armed == WF_B_MAIN) wf_act_queue(wf_have ? WFA_CONNECT : WFA_PROV);
+    else if (wf_armed == WF_B_SECOND) wf_act_queue(WFA_PROV);
+    else wf_act_queue(WFA_FORGET);
     wf_armed = -1;
   }
   if (!f.down) wf_armed = -1;
