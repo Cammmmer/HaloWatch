@@ -37,6 +37,10 @@ static uint32_t pw_ms_to_minute() {  // until the next minute, +30 ms to be sure
   return 60000 - (uint32_t)((tv.tv_sec % 60) * 1000 + tv.tv_usec / 1000) + 30;
 }
 
+static void pw_stay_lit() {  // the screen is being read from (Wi-Fi setup, net.h): not idle while it is
+  pw_active_us = esp_timer_get_time();
+}
+
 static void pw_fade(bool to_aod) {
   pw_mode = PW_FADING, pw_to_aod = pw_keep_lit = to_aod, dp_power.target = 0;
 }

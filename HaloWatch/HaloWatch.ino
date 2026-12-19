@@ -419,9 +419,9 @@ static void update(float dt) {
   halo_finger_update();  // палец — раз в кадр, в начале
   power_tick(dt);        // Always On и сон, кнопка BOOT — до циферблата: в Always On цифры сменяются без прокрутки
   clock_tick();
+  wifi_tick(dt);  // Wi-Fi: до выхода на Always On — даже потемневший экран должен увидеть синхронизацию времени
   face_tick(dt);  // время, дата и анимации циферблата — в каждом кадре, даже когда он закрыт галереей
   display_tick(dt);     // яркость (плавно) и блокировка — где бы ни были
-  wifi_tick(dt);        // Wi-Fi: состояние и экран (сеть — только из loop)
   player_tick(dt);      // музыка и анимации плеера — играет и при закрытом экране
   if (pw_mode == PW_AOD) return power_layout();  // Always On: только тусклые дата и часы
   if (cmd_open >= 0) open_req = cmd_open, cmd_open = -1;
