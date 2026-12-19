@@ -21,6 +21,7 @@ struct SeRow {
 static const SeRow SE_ROWS[] = {
     {"Display", "brightness", "", 0xFDD663, &DISPLAY_SCREEN},
     {"Battery", "level and history", "", 0x5CF08A, &BATTERY_SCREEN},
+    {"Wi-Fi", "network and time", "\uf1eb", 0x8AB4F8, &WIFI_SCREEN},
 };
 #define SE_N (int)(sizeof(SE_ROWS) / sizeof(SE_ROWS[0]))
 static HaloList se_list;

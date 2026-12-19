@@ -402,6 +402,7 @@ static void pages_draw() {
 #include "music.h"    // музыка: треки в разделе флеша, декодер IMA ADPCM, звук через Halo
 #include "player.h"   // экран Music: плеер WearKit на Halo
 #include "power.h"    // Always On и сон: 15 с без касаний и движения — тусклые часы, плата спит до следующей минуты
+#include "wifi.h"     // Wi-Fi: SoftAP-провиженинг, NTP-время; экран настроек Wi-Fi (settings.h ниже ссылается на него)
 #include "settings.h" // настройки: разделы (Display) и хранение во флеше
 
 // ---------- Кадр ----------
@@ -419,6 +420,7 @@ static void update(float dt) {
   clock_tick();
   face_tick(dt);  // время, дата и анимации циферблата — в каждом кадре, даже когда он закрыт галереей
   display_tick(dt);     // яркость (плавно) и блокировка — где бы ни были
+  wifi_tick(dt);        // Wi-Fi: состояние и экран (сеть — только из loop)
   player_tick(dt);      // музыка и анимации плеера — играет и при закрытом экране
   if (pw_mode == PW_AOD) return power_layout();  // Always On: только тусклые дата и часы
   if (cmd_open >= 0) open_req = cmd_open, cmd_open = -1;
@@ -463,12 +465,14 @@ void setup() {
   cfg.name = "HaloWatch";
   cfg.brightness = dp_start_level();  // сохранённая яркость (или самая низкая, если заблокировано) — с первого кадра
   halo_begin(update, draw, cfg);
+  wifi_begin();          // Wi-Fi: сеть и время (если сохранена сеть — тихо подключиться)
   power_build();         // датчик движения (будит, когда плату берут в руки) и команды aod, idle, sleep
   Serial.println("setup done");
 }
 
 void loop() {
   halo_loop();
+  wifi_loop();           // Wi-Fi: веб-сервер, DNS, сбор результатов сканирования (не из задачи кадров)
   settings_save_poll();  // яркость — во флеш (не из задачи кадров)
   battery_poll();        // уровень батареи раз в 5 с, история — во флеш
 }
