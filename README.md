@@ -14,13 +14,13 @@ touch it, press a button or pick it up.
 
 | Watch face | Weather | Weather, page 2 | Gallery |
 | :---: | :---: | :---: | :---: |
-| ![](docs/screenshots/face.png) | ![](docs/screenshots/weather.png) | ![](docs/screenshots/weather_ny.png) | ![](docs/screenshots/gallery.png) |
+| ![](media/screenshots/face.png) | ![](media/screenshots/weather.png) | ![](media/screenshots/weather_ny.png) | ![](media/screenshots/gallery.png) |
 | **Gallery, end** | **Pages** | **Player** | **Volume** |
-| ![](docs/screenshots/gallery_end.png) | ![](docs/screenshots/pages.png) | ![](docs/screenshots/player.png) | ![](docs/screenshots/volume.png) |
+| ![](media/screenshots/gallery_end.png) | ![](media/screenshots/pages.png) | ![](media/screenshots/player.png) | ![](media/screenshots/volume.png) |
 | **Settings** | **Display** | **Battery** | **Locked** |
-| ![](docs/screenshots/settings.png) | ![](docs/screenshots/display.png) | ![](docs/screenshots/battery.png) | ![](docs/screenshots/lock.png) |
+| ![](media/screenshots/settings.png) | ![](media/screenshots/display.png) | ![](media/screenshots/battery.png) | ![](media/screenshots/lock.png) |
 | **Always On** | | | |
-| ![](docs/screenshots/aod.png) | | | |
+| ![](media/screenshots/aod.png) | | | |
 
 ## What it does
 
@@ -59,7 +59,7 @@ time** and keeps going from there. The weather and health numbers are demo data.
 
 ## The board
 
-<p align="center"><img src="docs/board.webp" width="460" alt="Waveshare ESP32-S3-Touch-AMOLED-1.75C"><br><sub>Image: Waveshare</sub></p>
+<p align="center"><img src="media/board.webp" width="460" alt="Waveshare ESP32-S3-Touch-AMOLED-1.75C"><br><sub>Image: Waveshare</sub></p>
 
 **[Waveshare ESP32-S3-Touch-AMOLED-1.75C](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm)** is a small
 round development board in an aluminum case: a 1.75-inch AMOLED touch screen, sound, a motion sensor and a battery
@@ -220,7 +220,7 @@ Third-party parts included in this repository:
 | Font Awesome Free icons (rendered into `HaloWatch/src/halo_assets.cpp`) | Fonticons, Inc. | icons [CC BY 4.0](https://fontawesome.com/license/free) |
 | ES8311 codec register sequence (`libraries/Halo/src/halo_audio.cpp`) | based on Espressif's es8311 driver | Apache 2.0 |
 | Board pins and display start-up sequence | based on [Waveshare examples](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C) | Apache 2.0 |
-| Board picture (`docs/board.webp`) | Waveshare, from the [product page](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm) | shown only to identify the board |
+| Board picture (`media/board.webp`) | Waveshare, from the [product page](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm) | shown only to identify the board |
 
 Music — 20-second excerpts of [Musopen](https://musopen.org) recordings from Wikimedia Commons:
 

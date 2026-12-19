@@ -15,13 +15,13 @@
 
 | Циферблат | Погода | Погода, стр. 2 | Галерея |
 | :---: | :---: | :---: | :---: |
-| ![](docs/screenshots/face.png) | ![](docs/screenshots/weather.png) | ![](docs/screenshots/weather_ny.png) | ![](docs/screenshots/gallery.png) |
+| ![](media/screenshots/face.png) | ![](media/screenshots/weather.png) | ![](media/screenshots/weather_ny.png) | ![](media/screenshots/gallery.png) |
 | **Конец галереи** | **Страницы** | **Плеер** | **Громкость** |
-| ![](docs/screenshots/gallery_end.png) | ![](docs/screenshots/pages.png) | ![](docs/screenshots/player.png) | ![](docs/screenshots/volume.png) |
+| ![](media/screenshots/gallery_end.png) | ![](media/screenshots/pages.png) | ![](media/screenshots/player.png) | ![](media/screenshots/volume.png) |
 | **Настройки** | **Экран** | **Батарея** | **Блокировка** |
-| ![](docs/screenshots/settings.png) | ![](docs/screenshots/display.png) | ![](docs/screenshots/battery.png) | ![](docs/screenshots/lock.png) |
+| ![](media/screenshots/settings.png) | ![](media/screenshots/display.png) | ![](media/screenshots/battery.png) | ![](media/screenshots/lock.png) |
 | **Always On** | | | |
-| ![](docs/screenshots/aod.png) | | | |
+| ![](media/screenshots/aod.png) | | | |
 
 ## Что умеет
 
@@ -61,7 +61,7 @@ Wi-Fi в этой версии нет, а отдельного чипа часо
 
 ## Плата
 
-<p align="center"><img src="docs/board.webp" width="460" alt="Waveshare ESP32-S3-Touch-AMOLED-1.75C"><br><sub>Картинка: Waveshare</sub></p>
+<p align="center"><img src="media/board.webp" width="460" alt="Waveshare ESP32-S3-Touch-AMOLED-1.75C"><br><sub>Картинка: Waveshare</sub></p>
 
 **[Waveshare ESP32-S3-Touch-AMOLED-1.75C](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm)** — маленькая
 круглая плата для разработки в алюминиевом корпусе: сенсорный AMOLED-экран 1,75 дюйма, звук, датчик движения и
@@ -221,7 +221,7 @@ python3 tools/halo_music.py HaloWatch --flash --port /dev/cu.usbmodem101
 | Значки Font Awesome Free (в `HaloWatch/src/halo_assets.cpp`) | Fonticons, Inc. | значки — [CC BY 4.0](https://fontawesome.com/license/free) |
 | Последовательность регистров кодека ES8311 (`libraries/Halo/src/halo_audio.cpp`) | по драйверу es8311 от Espressif | Apache 2.0 |
 | Пины платы и запуск экрана | по [примерам Waveshare](https://github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.75C) | Apache 2.0 |
-| Картинка платы (`docs/board.webp`) | Waveshare, со [страницы товара](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm) | только чтобы показать плату |
+| Картинка платы (`media/board.webp`) | Waveshare, со [страницы товара](https://www.waveshare.com/esp32-s3-touch-amoled-1.75c.htm) | только чтобы показать плату |
 
 Музыка — отрывки по 20 секунд из записей [Musopen](https://musopen.org) с Wikimedia Commons:
 
