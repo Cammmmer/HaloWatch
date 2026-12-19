@@ -15,6 +15,7 @@
 
 #include <WiFi.h>
 #include <Preferences.h>
+#include <esp_sntp.h>
 
 enum : uint8_t { WF_OFF, WF_PROV, WF_CONNECTING, WF_ON, WF_FAIL };
 enum : uint8_t { WF_FAIL_PASS = 0, WF_FAIL_NOTIME = 1 };
@@ -23,9 +24,13 @@ enum : uint8_t { WF_FAIL_PASS = 0, WF_FAIL_NOTIME = 1 };
 static Preferences wf_prefs;
 static uint8_t wf_state = WF_OFF, wf_fail_why = WF_FAIL_PASS;
 static bool wf_have = false;             // credentials in NVS
-static char wf_ssid[33] = "", wf_pass[65] = "";
+static char wf_ssid[33] = "", wf_pass[65] = "", wf_tz[48] = "Asia/Shanghai";
 static volatile int8_t wf_ev = 0;        // event from the Wi-Fi task: 1 = got IP, -1 = disconnected
 static uint32_t wf_started_ms;           // for the 15 s connect timeout
+static uint32_t wf_on_ms;                // when WF_ON began: the 60 s time-sync timeout
+static volatile bool wf_sync_flag = false;  // the SNTP callback only sets this
+static bool wf_time_synced = false;      // the clock is real since then
+static uint32_t wf_sync_at_ms = 0;       // set when the sync is seen: the auto-off waits ~1 s (the portal answer)
 static portMUX_TYPE wf_mux = portMUX_INITIALIZER_UNLOCKED;
 
 static uint8_t wifi_state() { return wf_state; }
@@ -69,7 +74,20 @@ static void wifi_forget() {
   LOG("wifi: forgotten\n");
 }
 
-bool wifi_time_ok() { return false; }  // Task 3: the SNTP flag
+bool wifi_time_ok() { return wf_time_synced; }
+
+// The clock the watch boots with: the last time NTP gave (NVS "syn"), or none — then the sketch keeps its
+// random one. Also returns the time zone to use (NVS "tz", the portal sets it). Called from setup() only.
+bool wifi_boot_clock(time_t &out, char *tz, int tz_len) {
+  Preferences p;
+  p.begin("halowatch", true);
+  const uint32_t syn = p.getUInt("syn", 0);
+  String t = p.getString("tz", "Asia/Shanghai");
+  p.end();
+  if (!syn) return false;
+  out = syn, strncpy(tz, t.c_str(), tz_len - 1), tz[tz_len - 1] = 0;
+  return true;
+}
 
 void wifi_begin() {
   wf_prefs.begin("halowatch", false);
@@ -79,8 +97,11 @@ void wifi_begin() {
     strncpy(wf_ssid, s.c_str(), sizeof(wf_ssid) - 1);
     String p = wf_prefs.getString("pass", "");
     strncpy(wf_pass, p.c_str(), sizeof(wf_pass) - 1);
+    String z = wf_prefs.getString("tz", "Asia/Shanghai");
+    strncpy(wf_tz, z.c_str(), sizeof(wf_tz) - 1);
     wf_have = true;
   }
+  sntp_set_time_sync_notification_cb([](struct timeval *) { wf_sync_flag = true; });
   WiFi.onEvent([](WiFiEvent_t id) {
     if (id == ARDUINO_EVENT_WIFI_STA_GOT_IP) {
       portENTER_CRITICAL(&wf_mux);
@@ -115,8 +136,9 @@ void wifi_tick(float) {
   ev = wf_ev, wf_ev = 0;
   portEXIT_CRITICAL(&wf_mux);
   if (ev == 1 && wf_state == WF_CONNECTING) {
-    wf_state = WF_ON;
+    wf_state = WF_ON, wf_on_ms = halo_ms();
     LOG("wifi: on, ip %s\n", WiFi.localIP().toString().c_str());
+    if (!wf_time_synced) configTzTime(wf_tz, "pool.ntp.org");  // the clock becomes real
   } else if (ev == -1) {
     if (wf_state == WF_CONNECTING) {
       wifi_off(), wf_state = WF_FAIL, wf_fail_why = WF_FAIL_PASS;  // wrong password or unreachable
@@ -129,9 +151,25 @@ void wifi_tick(float) {
     wifi_off(), wf_state = WF_FAIL, wf_fail_why = WF_FAIL_PASS;
     LOG("wifi: connect timeout (wrong password?)\n");
   }
+  if (wf_sync_flag) {  // seen here; the flash write and the disconnect happen in wifi_loop (loop task only)
+    wf_sync_flag = false;
+    if (!wf_time_synced) wf_time_synced = true, wf_sync_at_ms = halo_ms(), LOG("wifi: time synced\n");
+  } else if (wf_state == WF_ON && !wf_time_synced && halo_ms() - wf_on_ms > 60000) {
+    // the network is up but gives no time (UDP 123 blocked, no internet): off, not mA all night
+    wifi_off(), wf_state = WF_FAIL, wf_fail_why = WF_FAIL_NOTIME;
+    LOG("wifi: no time from this network, off\n");
+  }
 }
 
-void wifi_loop() {}  // Task 4: the provisioning web server, DNS, the scan harvest
+void wifi_loop() {
+  if (wf_sync_at_ms && wf_state == WF_ON && halo_ms() - wf_sync_at_ms > 1000) {
+    // a second after the sync (the portal's answer page, Task 4): save the time, turn the modem off
+    wf_sync_at_ms = 0;
+    wf_prefs.putUInt("syn", (uint32_t)time(nullptr));
+    wifi_off();
+    LOG("wifi: time saved, wifi off\n");
+  }
+}
 
 static HaloItem wf_title, wf_status;
 static float wf_mid_head, wf_mid_status;

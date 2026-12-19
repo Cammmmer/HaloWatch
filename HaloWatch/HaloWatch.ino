@@ -31,8 +31,9 @@
 #define W 466
 #define CX 233.0f
 #define DP 2.0f  // 1 dp Wear OS ≈ 2 пикселя этого экрана
-// No network and no separate real-time clock chip on the board (the ESP32 keeps time only while powered): the watch
-// starts at a random date and time in 2026 and keeps going from there (a demo; for real time, add NTP over Wi-Fi)
+// No separate real-time clock chip on the board: the clock starts from the last time Wi-Fi/NTP gave (net.h,
+// NVS "syn") or — nothing saved yet — at a random date and time in 2026. The displays always tick on whatever
+// time there is (this returns true); only the battery history waits for a real, NTP-synced clock (wifi_time_ok).
 static inline bool halo_clock_valid() {
   return true;
 }
@@ -440,7 +441,16 @@ static void draw() {  // оба ядра, каждое — свою часть �
 }
 
 void setup() {
-  random_clock();  // случайные дата и время (Wi-Fi нет)
+  {  // время при старте: последнее от NTP (net.h, NVS «syn») — или случайное, если сети ещё не было
+    time_t syn;
+    char tz[48];
+    if (wifi_boot_clock(syn, tz, sizeof(tz))) {
+      setenv("TZ", tz, 1), tzset();
+      const struct timeval tv = {syn, 0};
+      settimeofday(&tv, nullptr);
+    } else
+      random_clock();
+  }
   K_M3_DEFAULT = halo_spring(HALO_M3_DEFAULT);
   K_PRESS = halo_spring(0.222f / 3, 0.70f);  // нажатие: в 3 раза быстрее expressive fast (жёсткость × 9)
   K_RELEASE = halo_spring(HALO_M3X_SLOW);    // отпускание — медленно, с лёгким отскоком

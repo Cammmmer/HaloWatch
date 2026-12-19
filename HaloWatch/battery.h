@@ -14,6 +14,8 @@
 // day for screenshots (not saved); again — the real one back from flash.
 #include <Preferences.h>
 
+bool wifi_time_ok();  // net.h (included further down): the clock is NTP-synced — only then the history is real
+
 #define BH_N 48       // slots: 24 h
 #define BH_SLOT 1800  // s per slot
 struct BattHistory {
@@ -57,7 +59,7 @@ static void battery_poll() {
   if (millis() - at < 5000) return;
   at = millis();
   const HaloBattery b = halo_battery();
-  if (!b.ok || !b.present || b.percent < 0 || !halo_clock_valid() || bh_demo) return;
+  if (!b.ok || !b.present || b.percent < 0 || !wifi_time_ok() || bh_demo) return;
   const uint32_t now = time(nullptr), slot = now / BH_SLOT;
   bool save = false;
   if (slot != bh.last) {
@@ -172,7 +174,7 @@ static void battery_layout(const HaloView &v) {
   else if (b.usb)
     snprintf(bt_status, sizeof(bt_status), pct >= 99 ? "Fully charged" : "On USB, not charging"),
         snprintf(bt_detail, sizeof(bt_detail), "%.2f V", b.mv / 1000.0f);
-  else if (bh.unplug && (bh_demo || halo_clock_valid())) {
+  else if (bh.unplug && (bh_demo || wifi_time_ok())) {
     bt_duration(dur, sizeof(dur), (uint32_t)time(nullptr) - bh.unplug);
     snprintf(bt_status, sizeof(bt_status), "On battery for %s", dur);
     snprintf(bt_detail, sizeof(bt_detail), "Used %d%% since unplugged", max(0, bh.unplug_pct - pct));
@@ -226,7 +228,7 @@ static void battery_layout(const HaloView &v) {
     bt_rect(bt_bar[i], x - 2, BT_BOT - h, x + 2, BT_BOT, 2, (s & 0x7F) <= 20 ? BT_RED : BT_GREEN, 1, v);
   }
   // Hours under the chart: every 6 hours of local time, with a faint line up through the chart
-  const time_t now = bh_demo || halo_clock_valid() ? time(nullptr) : 0;
+  const time_t now = bh_demo || wifi_time_ok() ? time(nullptr) : 0;
   const time_t right = (time_t)(bh.last + 1) * BH_SLOT, left = right - BH_N * BH_SLOT;
   struct tm lt;
   localtime_r(&left, &lt);
